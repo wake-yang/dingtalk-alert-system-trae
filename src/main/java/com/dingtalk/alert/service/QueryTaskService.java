@@ -2,6 +2,8 @@ package com.dingtalk.alert.service;
 
 import com.alibaba.fastjson.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dingtalk.alert.config.ApplicationContextProvider;
 import com.dingtalk.alert.entity.AlertTemplate;
@@ -685,6 +687,33 @@ public class QueryTaskService extends ServiceImpl<QueryTaskMapper, QueryTask> {
         } catch (Exception e) {
             log.error("更新任务统计信息失败", e);
         }
+    }
+
+    /**
+     * 分页查询任务（带筛选条件）
+     */
+    public IPage<QueryTask> pageWithFilters(Page<QueryTask> page, String keyword, String status, Long databaseId) {
+        QueryWrapper<QueryTask> queryWrapper = new QueryWrapper<>();
+        
+        // 关键词搜索（任务名称）
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            queryWrapper.like("task_name", keyword.trim());
+        }
+        
+        // 状态筛选
+        if (status != null && !status.trim().isEmpty() && !"all".equals(status)) {
+            queryWrapper.eq("status", status);
+        }
+        
+        // 数据库配置筛选
+        if (databaseId != null && databaseId > 0) {
+            queryWrapper.eq("database_config_id", databaseId);
+        }
+        
+        // 按创建时间倒序排列
+        queryWrapper.orderByDesc("create_time");
+        
+        return page(page, queryWrapper);
     }
 
     /**

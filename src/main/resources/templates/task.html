@@ -54,6 +54,43 @@
             opacity: 0.4;
             cursor: not-allowed;
         }
+        
+        /* 导出选项卡片样式 */
+        .export-option {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .export-option:hover {
+            border-color: #007bff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,123,255,0.2);
+        }
+        .export-option.border-primary {
+            border-color: #007bff !important;
+        }
+        .export-option.bg-light {
+            background-color: #f8f9fa !important;
+        }
+        
+        /* 导入选项卡片样式 */
+        .import-option {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .import-option:hover {
+            border-color: #007bff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,123,255,0.2);
+        }
+        .import-option.border-primary {
+            border-color: #007bff !important;
+        }
+        .import-option.bg-light {
+            background-color: #f8f9fa !important;
+        }
+        
         .cron-expression {
             font-family: 'Courier New', monospace;
             background-color: #f8f9fa;
@@ -66,55 +103,23 @@
     <div class="container-fluid">
         <div class="row">
             <!-- 侧边栏 -->
-            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
-                <div class="position-sticky pt-3">
-                    <h5 class="px-3 mb-3 text-muted">钉钉告警系统</h5>
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link" href="/">
-                                <i class="bi bi-house-door"></i>
-                                首页
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/database">
-                                <i class="bi bi-server"></i>
-                                数据库配置
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/template">
-                                <i class="bi bi-file-text"></i>
-                                告警模板
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" href="/task">
-                                <i class="bi bi-clock"></i>
-                                查询任务
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/record">
-                                <i class="bi bi-list-ul"></i>
-                                执行记录
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/dingtalk">
-                                <i class="bi bi-chat-dots"></i>
-                                钉钉配置
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </nav>
+            <div th:replace="fragments/sidebar :: sidebar('task')"></div>
 
             <!-- 主内容区域 -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
                 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                     <h1 class="h2">查询任务管理</h1>
                     <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <button type="button" class="btn btn-outline-success" onclick="showExportModal()">
+                                <i class="bi bi-download"></i>
+                                导出配置
+                            </button>
+                            <button type="button" class="btn btn-outline-info" onclick="showImportModal()">
+                                <i class="bi bi-upload"></i>
+                                导入配置
+                            </button>
+                        </div>
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#taskModal">
                             <i class="bi bi-plus-circle"></i>
                             新增任务
@@ -160,6 +165,9 @@
                             <table class="table table-hover">
                                 <thead>
                                     <tr>
+                                        <th width="50">
+                                            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                        </th>
                                         <th>ID</th>
                                         <th>任务名称</th>
                                         <th>数据库</th>
@@ -224,9 +232,68 @@
                                     </div>
                                 </div>
                                 <div class="mb-3">
+                                    <label for="taskDescription" class="form-label">任务描述</label>
+                                    <textarea class="form-control" id="taskDescription" rows="3" placeholder="任务描述"></textarea>
+                                </div>
+                                <div class="mb-3">
                                     <label for="sqlQuery" class="form-label">SQL查询语句 <span class="text-danger">*</span></label>
                                     <textarea class="form-control" id="sqlQuery" rows="6" required placeholder="请输入SQL查询语句"></textarea>
                                     <div class="form-text">支持参数化查询，使用 #{参数名} 的形式</div>
+                                    
+                                    <!-- SQL AI性能分析按钮 -->
+                                    <div class="mt-2">
+                                        <button type="button" class="btn btn-outline-info btn-sm" id="analyzeSqlBtn" onclick="analyzeSqlPerformance()">
+                                            <i class="fas fa-chart-line"></i> AI性能分析
+                                        </button>
+                                        <small class="text-muted ms-2">使用AI分析SQL执行计划和性能</small>
+                                    </div>
+                                    
+                                    <!-- AI性能分析结果显示区域 -->
+                                    <div id="performanceAnalysisResult" class="mt-3" style="display: none;">
+                                        <div class="card">
+                                            <div class="card-header bg-light">
+                                                <h6 class="mb-0">
+                                                    <i class="fas fa-tachometer-alt"></i> AI性能分析结果
+                                                    <span id="performanceLevel" class="badge ms-2"></span>
+                                                    <small class="text-muted ms-3">模型: <span id="aiModelName"></span></small>
+                                                </h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <!-- 基本信息 -->
+                                                <div class="row mb-3">
+                                                    <div class="col-md-6">
+                                                        <strong>执行时间:</strong> <span id="executionTime"></span>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <strong>返回行数:</strong> <span id="rowCount"></span>
+                                                    </div>
+                                                </div>
+                                                
+                                                <!-- 警告信息 -->
+                                                <div id="warningsSection" style="display: none;">
+                                                    <h6 class="text-warning"><i class="fas fa-exclamation-triangle"></i> 性能警告</h6>
+                                                    <ul id="warningsList" class="list-unstyled"></ul>
+                                                </div>
+                                                
+                                                <!-- 优化建议 -->
+                                                <div id="suggestionsSection" style="display: none;">
+                                                    <h6 class="text-info"><i class="fas fa-lightbulb"></i> 优化建议</h6>
+                                                    <ul id="suggestionsList" class="list-unstyled"></ul>
+                                                </div>
+                                                
+                                                <!-- EXPLAIN结果 -->
+                                                <div id="explainSection" style="display: none;">
+                                                    <h6 class="text-primary"><i class="fas fa-table"></i> 执行计划</h6>
+                                                    <div class="table-responsive">
+                                                        <table id="explainTable" class="table table-sm table-bordered">
+                                                            <thead class="table-light"></thead>
+                                                            <tbody></tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                                 
                                 <!-- SQL结果模式选择 -->
@@ -277,11 +344,6 @@
                         </div>
                     </div>
                 </div>
-                                
-                                <div class="mb-0">
-                                    <label for="taskDescription" class="form-label">任务描述</label>
-                                    <textarea class="form-control" id="taskDescription" rows="3" placeholder="任务描述"></textarea>
-                                </div>
                             </div>
                         </div>
                         
@@ -322,6 +384,28 @@
                                          <option value="">请选择告警模板</option>
                                          <!-- 模板选项将通过JavaScript动态加载 -->
                                      </select>
+                                     
+                                     <!-- 现有模板预览区域 -->
+                                     <div id="existingTemplatePreview" class="mt-3" style="display: none;">
+                                         <div class="mb-3">
+                                             <label for="existingTemplateName" class="form-label">模板名称</label>
+                                             <input type="text" class="form-control" id="existingTemplateName" readonly>
+                                         </div>
+                                         <div class="mb-3">
+                                             <label for="existingTemplateType" class="form-label">模板类型</label>
+                                             <input type="text" class="form-control" id="existingTemplateType" readonly>
+                                         </div>
+                                         <div class="mb-3">
+                                             <label for="existingTemplateContentTextarea" class="form-label">模板内容（只读）</label>
+                                             <textarea class="form-control" id="existingTemplateContentTextarea" rows="8" readonly></textarea>
+                                         </div>
+                                         <div class="mb-3">
+                                             <label class="form-label">模板预览</label>
+                                             <div class="border rounded p-3 bg-light" style="min-height: 100px;">
+                                                 <div id="existingTemplateContent">请选择模板查看预览</div>
+                                             </div>
+                                         </div>
+                                     </div>
                                  </div>
                                  
                                  <!-- 自定义模板编辑器 -->
@@ -610,9 +694,11 @@
             // 添加筛选参数
             const searchKeyword = document.getElementById('searchInput')?.value;
             const statusFilter = document.getElementById('statusFilter')?.value;
+            const databaseFilter = document.getElementById('databaseFilter')?.value;
 
             if (searchKeyword) params.append('keyword', searchKeyword);
             if (statusFilter) params.append('status', statusFilter);
+            if (databaseFilter) params.append('databaseId', databaseFilter);
 
             fetch(`/api/task/list?${params.toString()}`)
                 .then(response => response.json())
@@ -650,20 +736,21 @@
                 .catch(error => console.error('Error loading databases:', error));
         }
 
-        // 加载告警模板
+        // 加载告警模板（只加载系统模板）
         function loadTemplates() {
-            fetch('/api/template/list?current=1&size=100')
+            fetch('/api/template/enabled')
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
                         const templateSelect = document.getElementById('templateId');
-                        data.data.records.forEach(template => {
-                            if (template.enabled) { // 只显示启用的模板
-                                const option = document.createElement('option');
-                                option.value = template.id;
-                                option.textContent = template.templateName;
-                                templateSelect.appendChild(option);
-                            }
+                        // 清空现有选项，保留默认选项
+                        templateSelect.innerHTML = '<option value="">请选择告警模板</option>';
+                        
+                        data.data.forEach(template => {
+                            const option = document.createElement('option');
+                            option.value = template.id;
+                            option.textContent = template.templateName;
+                            templateSelect.appendChild(option);
                         });
                     }
                 })
@@ -708,10 +795,58 @@
                 });
         }
 
+        // 全选/取消全选功能
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const taskCheckboxes = document.querySelectorAll('.task-checkbox');
+            
+            taskCheckboxes.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+            });
+            
+            updateExportButtonState();
+        }
+        
+        // 更新全选状态
+        function updateSelectAllState() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const taskCheckboxes = document.querySelectorAll('.task-checkbox');
+            const checkedBoxes = document.querySelectorAll('.task-checkbox:checked');
+            
+            if (checkedBoxes.length === 0) {
+                selectAllCheckbox.indeterminate = false;
+                selectAllCheckbox.checked = false;
+            } else if (checkedBoxes.length === taskCheckboxes.length) {
+                selectAllCheckbox.indeterminate = false;
+                selectAllCheckbox.checked = true;
+            } else {
+                selectAllCheckbox.indeterminate = true;
+                selectAllCheckbox.checked = false;
+            }
+            
+            updateExportButtonState();
+        }
+        
+        // 更新导出按钮状态
+        function updateExportButtonState() {
+            // 这个函数将在导出模态框中使用
+        }
+        
+        // 获取选中的任务ID列表
+        function getSelectedTaskIds() {
+            const checkedBoxes = document.querySelectorAll('.task-checkbox:checked');
+            return Array.from(checkedBoxes).map(checkbox => checkbox.value);
+        }
+
         // 渲染任务表格
         function renderTaskTable(tasks) {
             const tbody = document.getElementById('taskTableBody');
             tbody.innerHTML = '';
+            
+            // 重置全选状态
+            const selectAllCheckbox = document.getElementById('selectAll');
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
 
             tasks.forEach(task => {
                 const row = document.createElement('tr');
@@ -719,6 +854,9 @@
                 const isRunning = task.status === 'NORMAL';
                 
                 row.innerHTML = `
+                    <td>
+                        <input type="checkbox" class="task-checkbox" value="${task.id}" onchange="updateSelectAllState()">
+                    </td>
                     <td>${task.id}</td>
                     <td>${task.taskName}</td>
                     <td>${task.databaseConfigName || '-'}</td>
@@ -802,10 +940,16 @@
             const mode = document.querySelector('input[name="templateMode"]:checked').value;
             const existingTemplateDiv = document.getElementById('existingTemplateConfig');
             const customTemplateDiv = document.getElementById('customTemplateConfig');
+            const existingTemplatePreview = document.getElementById('existingTemplatePreview');
             
             if (mode === 'existing') {
                 existingTemplateDiv.style.display = 'block';
                 customTemplateDiv.style.display = 'none';
+                // 切换到现有模板时，如果已选择模板则显示预览
+                const templateId = document.getElementById('templateId').value;
+                if (templateId) {
+                    loadTemplateContent();
+                }
             } else {
                 existingTemplateDiv.style.display = 'none';
                 customTemplateDiv.style.display = 'block';
@@ -930,6 +1074,83 @@
             } else {
                 preview.innerHTML = previewContent.replace(/\n/g, '<br>');
             }
+        }
+        
+        // 加载现有模板内容并预览
+        function loadTemplateContent() {
+            const templateId = document.getElementById('templateId').value;
+            const previewDiv = document.getElementById('existingTemplatePreview');
+            const contentDiv = document.getElementById('existingTemplateContent');
+            
+            if (!templateId) {
+                // 清空所有字段
+                document.getElementById('existingTemplateName').value = '';
+                document.getElementById('existingTemplateType').value = '';
+                document.getElementById('existingTemplateContentTextarea').value = '';
+                contentDiv.innerHTML = '请选择模板查看预览';
+                previewDiv.style.display = 'none';
+                return;
+            }
+            
+            // 获取模板详情
+            fetch(`/api/template/${templateId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const template = data.data;
+                        
+                        // 显示预览区域
+                        previewDiv.style.display = 'block';
+                        
+                        // 填充模板信息字段
+                        document.getElementById('existingTemplateName').value = template.templateName;
+                        document.getElementById('existingTemplateType').value = getTemplateTypeText(template.templateType);
+                        document.getElementById('existingTemplateContentTextarea').value = template.templateContent;
+                        
+                        // 模拟变量替换进行预览
+                        let previewContent = template.templateContent
+                            .replace(/\$\{notify_time\}/g, new Date().toLocaleString('zh-CN'))
+                            .replace(/\$\{execute_duration\}/g, '150ms')
+                            .replace(/\$\{execute_result\}/g, '成功')
+                            .replace(/\$\{task_name\}/g, '示例任务')
+                            .replace(/\$\{total_rows\}/g, '100')
+                            .replace(/\$\{current_time\}/g, new Date().toLocaleString('zh-CN'))
+                            .replace(/\$\{execution_id\}/g, 'EXE_' + Date.now())
+                            .replace(/\$\{task_id\}/g, '1')
+                            .replace(/\$\{[^}]+\}/g, '[示例数据]'); // 其他变量用示例数据替换
+                        
+                        // 根据模板类型显示预览
+                        if (template.templateType === 'markdown') {
+                            contentDiv.innerHTML = `<div class="markdown-preview">${previewContent.replace(/\n/g, '<br>')}</div>`;
+                        } else {
+                            contentDiv.innerHTML = previewContent.replace(/\n/g, '<br>');
+                        }
+                    } else {
+                        // 清空字段
+                        document.getElementById('existingTemplateName').value = '';
+                        document.getElementById('existingTemplateType').value = '';
+                        document.getElementById('existingTemplateContentTextarea').value = '';
+                        contentDiv.innerHTML = '加载模板失败：' + data.message;
+                        previewDiv.style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading template:', error);
+                    contentDiv.innerHTML = '加载模板失败，请重试';
+                    previewDiv.style.display = 'block';
+                });
+        }
+        
+        // 获取模板类型文本
+        function getTemplateTypeText(type) {
+            const typeMap = {
+                'text': '文本消息',
+                'markdown': 'Markdown消息',
+                'link': '链接消息',
+                'actionCard': '独立跳转ActionCard',
+                'custom': '自定义模板'
+            };
+            return typeMap[type] || type;
         }
         
         // 筛选任务
@@ -1073,7 +1294,13 @@
                         if (templateMode === 'custom') {
                             document.getElementById('customTemplate').checked = true;
                             if (task.customTemplateData) {
-                                document.getElementById('customTemplateName').value = task.customTemplateData.templateName || '';
+                                const templateNameField = document.getElementById('customTemplateName');
+                                templateNameField.value = task.customTemplateData.templateName || '';
+                                // 编辑任务时，自定义模板名称不可编辑
+                                templateNameField.readOnly = true;
+                                templateNameField.style.backgroundColor = '#f8f9fa';
+                                templateNameField.title = '编辑任务时模板名称不可修改，防止创建新的自定义模板';
+                                
                                 document.getElementById('customTemplateType').value = task.customTemplateData.templateType || 'text';
                                 document.getElementById('customTemplateContent').value = task.customTemplateData.templateContent || '';
                                 
@@ -1099,6 +1326,8 @@
                             document.getElementById('existingTemplate').checked = true;
                             if (task.alertTemplateId) {
                                 document.getElementById('templateId').value = task.alertTemplateId;
+                                // 编辑任务时，自动显示现有模板的详细信息
+                                loadTemplateContent();
                             }
                         }
                         toggleTemplateMode(); // 切换模板模式显示状态
@@ -1461,6 +1690,20 @@
             document.getElementById('customTemplateConfig').style.display = 'none';
             clearCustomTemplateEditor();
             
+            // 重置自定义模板名称字段状态（确保新建任务时可编辑）
+            const templateNameField = document.getElementById('customTemplateName');
+            templateNameField.readOnly = false;
+            templateNameField.style.backgroundColor = '';
+            templateNameField.title = '';
+            
+            // 重置现有模板预览区域
+            document.getElementById('existingTemplatePreview').style.display = 'none';
+            document.getElementById('existingTemplateName').value = '';
+            document.getElementById('existingTemplateType').value = '';
+            document.getElementById('existingTemplateContentTextarea').value = '';
+            document.getElementById('existingTemplateContent').innerHTML = '请选择模板查看预览';
+            document.getElementById('templateId').value = '';
+            
             // 重置钉钉配置选择
             document.getElementById('existingDingtalk').checked = true;
             document.getElementById('existingDingtalkConfig').style.display = 'block';
@@ -1469,10 +1712,678 @@
             document.getElementById('customSecret').value = '';
         }
 
+        // SQL AI性能分析函数
+        function analyzeSqlPerformance() {
+            const sqlQuery = document.getElementById('sqlQuery').value.trim();
+            const databaseConfigId = document.getElementById('databaseId').value;
+            
+            if (!sqlQuery) {
+                alert('请先输入SQL查询语句');
+                return;
+            }
+            
+            if (!databaseConfigId) {
+                alert('请先选择数据库配置');
+                return;
+            }
+            
+            // 显示加载状态
+            const analyzeBtn = document.getElementById('analyzeSqlBtn');
+            const originalText = analyzeBtn.textContent;
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = 'AI分析中...';
+            
+            // 清空之前的结果
+            document.getElementById('performanceAnalysisResult').style.display = 'none';
+            
+            fetch('/api/task/analyze-performance', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    sqlQuery: sqlQuery,
+                    databaseConfigId: databaseConfigId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('API响应数据:', data); // 添加调试信息
+                if (data.success) {
+                    console.log('AI性能分析结果:', data.data); // 添加调试信息
+                    displayPerformanceResult(data.data);
+                } else {
+                    alert('AI性能分析失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('AI性能分析请求失败，请检查网络连接');
+            })
+            .finally(() => {
+                // 恢复按钮状态
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = originalText;
+            });
+        }
+        
+        // 显示AI性能分析结果
+        function displayPerformanceResult(result) {
+            console.log('开始显示AI性能分析结果:', result); // 添加调试信息
+            const resultDiv = document.getElementById('performanceAnalysisResult');
+            const executionTimeSpan = document.getElementById('executionTime');
+            const returnRowsSpan = document.getElementById('rowCount');
+            const performanceLevelSpan = document.getElementById('performanceLevel');
+            const aiModelNameSpan = document.getElementById('aiModelName');
+            const warningsSection = document.getElementById('warningsSection');
+            const warningsList = document.getElementById('warningsList');
+            const suggestionsSection = document.getElementById('suggestionsSection');
+            const suggestionsList = document.getElementById('suggestionsList');
+            const explainSection = document.getElementById('explainSection');
+            const explainTable = document.getElementById('explainTable');
+            
+            console.log('警告信息:', result.warnings);
+            console.log('优化建议:', result.suggestions);
+            console.log('EXPLAIN结果:', result.explainResult);
+            
+            // 显示基本信息
+            executionTimeSpan.textContent = result.executionTime + 'ms';
+            returnRowsSpan.textContent = result.returnRows;
+            
+            // 显示AI模型名称
+            if (result.modelName) {
+                aiModelNameSpan.textContent = result.modelName;
+            } else {
+                aiModelNameSpan.textContent = '未知';
+            }
+            
+            // 设置性能等级样式
+            performanceLevelSpan.textContent = result.performanceLevel;
+            performanceLevelSpan.className = 'badge ';
+            switch(result.performanceLevel) {
+                case '优秀':
+                    performanceLevelSpan.className += 'bg-success';
+                    break;
+                case '良好':
+                    performanceLevelSpan.className += 'bg-primary';
+                    break;
+                case '一般':
+                    performanceLevelSpan.className += 'bg-warning';
+                    break;
+                case '较差':
+                    performanceLevelSpan.className += 'bg-danger';
+                    break;
+                default:
+                    performanceLevelSpan.className += 'bg-secondary';
+            }
+            
+            // 显示警告信息
+            if (result.warnings && result.warnings.length > 0) {
+                warningsList.innerHTML = result.warnings.map(warning => '<li class="text-warning"><i class="fas fa-exclamation-circle"></i> ' + warning + '</li>').join('');
+                warningsSection.style.display = 'block';
+            } else {
+                warningsSection.style.display = 'none';
+            }
+            
+            // 显示优化建议
+            if (result.suggestions && result.suggestions.length > 0) {
+                suggestionsList.innerHTML = result.suggestions.map(suggestion => '<li class="text-info"><i class="fas fa-lightbulb"></i> ' + suggestion + '</li>').join('');
+                suggestionsSection.style.display = 'block';
+            } else {
+                suggestionsSection.style.display = 'none';
+            }
+            
+            // 显示EXPLAIN结果
+            if (result.explainResult && result.explainResult.length > 0) {
+                const headers = Object.keys(result.explainResult[0]);
+                
+                // 构建表头
+                let headerHtml = '<tr>';
+                headers.forEach(header => {
+                    headerHtml += '<th>' + header + '</th>';
+                });
+                headerHtml += '</tr>';
+                explainTable.querySelector('thead').innerHTML = headerHtml;
+                
+                // 构建表体
+                let bodyHtml = '';
+                result.explainResult.forEach(row => {
+                    bodyHtml += '<tr>';
+                    headers.forEach(header => {
+                        let value = row[header] || '';
+                        let cellClass = '';
+                        
+                        // 根据关键字段添加样式
+                        if (header.toLowerCase().includes('type') && value.toString().includes('ALL')) {
+                            cellClass = 'text-danger';
+                        } else if (header.toLowerCase().includes('key') && value) {
+                            cellClass = 'text-success';
+                        } else if (header.toLowerCase().includes('extra') && 
+                                 (value.toString().includes('Using filesort') || value.toString().includes('Using temporary'))) {
+                            cellClass = 'text-warning';
+                        }
+                        
+                        bodyHtml += '<td class="' + cellClass + '">' + value + '</td>';
+                    });
+                    bodyHtml += '</tr>';
+                });
+                explainTable.querySelector('tbody').innerHTML = bodyHtml;
+                explainSection.style.display = 'block';
+            } else {
+                explainSection.style.display = 'none';
+            }
+            
+            // 显示结果区域
+            resultDiv.style.display = 'block';
+        }
+
         // 模态框关闭时重置表单
         document.getElementById('taskModal').addEventListener('hidden.bs.modal', function () {
             resetForm();
         });
+        
+        // 导出任务配置
+        function exportTasks(format = 'json', scope = 'all') {
+            // 显示加载状态
+            showAlert('info', '正在导出任务配置...');
+            
+            let requestBody = {
+                format: format
+            };
+            
+            // 根据导出范围添加参数
+            if (scope === 'selected') {
+                const selectedIds = getSelectedTaskIds();
+                if (selectedIds.length === 0) {
+                    showAlert('warning', '请先选择要导出的任务');
+                    return;
+                }
+                requestBody.taskIds = selectedIds;
+            }
+            
+            fetch('/api/task/export', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('导出失败');
+                }
+                return response.blob();
+            })
+            .then(blob => {
+                // 创建下载链接
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                
+                const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+                const extension = format === 'excel' ? '.xlsx' : '.json';
+                const scopePrefix = scope === 'selected' ? 'selected_' : '';
+                a.download = `${scopePrefix}query_tasks_${timestamp}${extension}`;
+                
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                const formatName = format === 'excel' ? 'Excel' : 'JSON';
+                const exportedCount = scope === 'selected' ? getSelectedTaskIds().length : '全部';
+                showAlert('success', `成功导出 ${exportedCount} 个任务配置！格式：${formatName}`);
+            })
+            .catch(error => {
+                console.error('导出失败:', error);
+                showAlert('danger', '导出失败: ' + error.message);
+            });
+        }
+        
+        // 显示导入模态框
+        // 显示导出模态框
+        function showExportModal() {
+            const exportModal = new bootstrap.Modal(document.getElementById('exportModal'));
+            exportModal.show();
+            
+            // 重置选择状态
+            document.querySelectorAll('.export-scope-option').forEach(option => {
+                option.classList.remove('border-primary', 'bg-light');
+            });
+            document.querySelectorAll('.export-option').forEach(option => {
+                option.classList.remove('border-primary', 'bg-light');
+            });
+            document.getElementById('exportBtn').disabled = true;
+            
+            // 更新选中任务数量
+            updateSelectedCountDisplay();
+            
+            // 添加导出范围选择事件
+            document.querySelectorAll('.export-scope-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    // 检查是否选择了"导出选中"但没有选中任何任务
+                    if (this.dataset.scope === 'selected') {
+                        const selectedIds = getSelectedTaskIds();
+                        if (selectedIds.length === 0) {
+                            showAlert('warning', '请先选择要导出的任务');
+                            return;
+                        }
+                    }
+                    
+                    // 移除其他选项的选中状态
+                    document.querySelectorAll('.export-scope-option').forEach(opt => {
+                        opt.classList.remove('border-primary', 'bg-light');
+                    });
+                    
+                    // 添加当前选项的选中状态
+                    this.classList.add('border-primary', 'bg-light');
+                    
+                    // 保存选择的范围
+                    window.selectedExportScope = this.dataset.scope;
+                    
+                    // 检查是否可以启用导出按钮
+                    checkExportButtonState();
+                });
+            });
+            
+            // 添加格式选择事件
+            document.querySelectorAll('.export-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    // 移除其他选项的选中状态
+                    document.querySelectorAll('.export-option').forEach(opt => {
+                        opt.classList.remove('border-primary', 'bg-light');
+                    });
+                    
+                    // 添加当前选项的选中状态
+                    this.classList.add('border-primary', 'bg-light');
+                    
+                    // 保存选择的格式
+                    window.selectedExportFormat = this.dataset.format;
+                    
+                    // 检查是否可以启用导出按钮
+                    checkExportButtonState();
+                });
+            });
+        }
+        
+        // 更新选中任务数量显示
+        function updateSelectedCountDisplay() {
+            const selectedIds = getSelectedTaskIds();
+            const countText = document.getElementById('selectedCountText');
+            if (countText) {
+                countText.textContent = `已选中 ${selectedIds.length} 个任务`;
+            }
+        }
+        
+        // 检查导出按钮状态
+        function checkExportButtonState() {
+            const hasScope = window.selectedExportScope;
+            const hasFormat = window.selectedExportFormat;
+            document.getElementById('exportBtn').disabled = !(hasScope && hasFormat);
+        }
+        
+        // 更新导出按钮状态（重写之前的空函数）
+        function updateExportButtonState() {
+            updateSelectedCountDisplay();
+        }
+        
+        // 确认导出
+        function confirmExport() {
+            if (!window.selectedExportFormat) {
+                showAlert('warning', '请选择导出格式');
+                return;
+            }
+            
+            if (!window.selectedExportScope) {
+                showAlert('warning', '请选择导出范围');
+                return;
+            }
+            
+            // 如果选择导出选中的任务，检查是否有选中的任务
+            if (window.selectedExportScope === 'selected') {
+                const selectedIds = getSelectedTaskIds();
+                if (selectedIds.length === 0) {
+                    showAlert('warning', '请先选择要导出的任务');
+                    return;
+                }
+            }
+            
+            // 关闭模态框
+            const exportModal = bootstrap.Modal.getInstance(document.getElementById('exportModal'));
+            exportModal.hide();
+            
+            // 执行导出
+            exportTasks(window.selectedExportFormat, window.selectedExportScope);
+        }
+        
+        function showImportModal() {
+            const importModal = new bootstrap.Modal(document.getElementById('importModal'));
+            importModal.show();
+            
+            // 重置选择状态
+            document.querySelectorAll('.import-option').forEach(option => {
+                option.classList.remove('border-primary', 'bg-light');
+            });
+            document.getElementById('fileUploadSection').style.display = 'none';
+            document.getElementById('importBtn').disabled = true;
+            document.getElementById('fileInfo').innerHTML = '';
+            document.getElementById('importFile').value = '';
+            
+            // 添加点击事件
+            document.querySelectorAll('.import-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    // 移除其他选项的选中状态
+                    document.querySelectorAll('.import-option').forEach(opt => {
+                        opt.classList.remove('border-primary', 'bg-light');
+                    });
+                    
+                    // 选中当前选项
+                    this.classList.add('border-primary', 'bg-light');
+                    
+                    // 显示文件上传区域
+                    const selectedFormat = this.dataset.format;
+                    document.getElementById('fileUploadSection').style.display = 'block';
+                    
+                    // 更新文件类型提示和接受的文件类型
+                    const fileInput = document.getElementById('importFile');
+                    const fileTypeHint = document.getElementById('fileTypeHint');
+                    
+                    if (selectedFormat === 'json') {
+                        fileInput.accept = '.json';
+                        fileTypeHint.textContent = '请选择JSON格式的配置文件（.json）';
+                    } else if (selectedFormat === 'excel') {
+                        fileInput.accept = '.xlsx,.xls';
+                        fileTypeHint.textContent = '请选择Excel格式的配置文件（.xlsx, .xls）';
+                    }
+                    
+                    // 重置文件选择和按钮状态
+                    fileInput.value = '';
+                    document.getElementById('fileInfo').innerHTML = '';
+                    document.getElementById('importBtn').disabled = true;
+                });
+            });
+        }
+        
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            const fileInfo = document.getElementById('fileInfo');
+            const importBtn = document.getElementById('importBtn');
+            
+            if (file) {
+                // 获取用户选择的格式
+                const selectedOption = document.querySelector('.import-option.border-primary');
+                const selectedFormat = selectedOption ? selectedOption.dataset.format : null;
+                
+                const isJson = file.type === 'application/json' || file.name.endsWith('.json');
+                const isExcel = file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+                               file.type === 'application/vnd.ms-excel' || 
+                               file.name.endsWith('.xlsx') || 
+                               file.name.endsWith('.xls');
+                
+                // 验证文件格式是否与选择的格式匹配
+                let isValidFormat = false;
+                let expectedFormat = '';
+                
+                if (selectedFormat === 'json') {
+                    isValidFormat = isJson;
+                    expectedFormat = 'JSON';
+                } else if (selectedFormat === 'excel') {
+                    isValidFormat = isExcel;
+                    expectedFormat = 'Excel';
+                }
+                
+                if (isValidFormat) {
+                    const fileType = isJson ? 'JSON' : 'Excel';
+                    const icon = isJson ? 'bi-file-earmark-text' : 'bi-file-earmark-excel';
+                    
+                    fileInfo.innerHTML = `
+                        <div class="alert alert-success">
+                            <i class="bi ${icon}"></i>
+                            已选择文件: ${file.name} (${(file.size / 1024).toFixed(2)} KB) - ${fileType}格式
+                        </div>
+                    `;
+                    importBtn.disabled = false;
+                } else {
+                    fileInfo.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            文件格式不匹配！请选择${expectedFormat}格式的配置文件
+                        </div>
+                    `;
+                    importBtn.disabled = true;
+                }
+            } else {
+                fileInfo.innerHTML = '';
+                importBtn.disabled = true;
+            }
+        }
+        
+        // 通用的警告框显示函数
+        function showAlert(type, message) {
+            const alertHtml = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            const alertContainer = document.getElementById('alert-container') || createAlertContainer();
+            alertContainer.innerHTML = alertHtml;
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                const alert = alertContainer.querySelector('.alert');
+                if (alert) {
+                    alert.remove();
+                }
+            }, 3000);
+        }
+
+        // 创建警告框容器
+        function createAlertContainer() {
+            const container = document.createElement('div');
+            container.id = 'alert-container';
+            container.style.position = 'fixed';
+            container.style.top = '20px';
+            container.style.right = '20px';
+            container.style.zIndex = '9999';
+            container.style.width = '300px';
+            document.body.appendChild(container);
+            return container;
+        }
+
+        // 导入任务配置
+        function importTasks() {
+            const fileInput = document.getElementById('importFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showAlert('warning', '请先选择要导入的配置文件');
+                return;
+            }
+            
+            const importBtn = document.getElementById('importBtn');
+            const originalText = importBtn.innerHTML;
+            importBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 导入中...';
+            importBtn.disabled = true;
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            fetch('/api/task/import', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', `导入成功！共导入 ${data.importCount} 个任务配置`);
+                    // 关闭模态框
+                    const importModal = bootstrap.Modal.getInstance(document.getElementById('importModal'));
+                    importModal.hide();
+                    // 重新加载任务列表
+                    loadTasks();
+                    // 清空文件选择
+                    fileInput.value = '';
+                    document.getElementById('fileInfo').innerHTML = '';
+                } else {
+                    showAlert('danger', '导入失败: ' + (data.message || '未知错误'));
+                }
+            })
+            .catch(error => {
+                console.error('导入失败:', error);
+                showAlert('danger', '导入失败: ' + error.message);
+            })
+            .finally(() => {
+                // 恢复按钮状态
+                importBtn.innerHTML = originalText;
+                importBtn.disabled = false;
+            });
+        }
     </script>
+    
+    <!-- 导出配置模态框 -->
+    <div class="modal fade" id="exportModal" tabindex="-1" aria-labelledby="exportModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="exportModalLabel">
+                        <i class="bi bi-download"></i>
+                        导出任务配置
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">选择导出范围</label>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="card h-100 export-scope-option" data-scope="all">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-list-ul fs-1 text-info"></i>
+                                        <h6 class="card-title mt-2">导出全部</h6>
+                                        <p class="card-text small text-muted">导出所有任务配置</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card h-100 export-scope-option" data-scope="selected">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-check2-square fs-1 text-warning"></i>
+                                        <h6 class="card-title mt-2">导出选中</h6>
+                                        <p class="card-text small text-muted" id="selectedCountText">已选中 0 个任务</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">选择导出格式</label>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card h-100 export-option" data-format="json">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-text fs-1 text-primary"></i>
+                                        <h6 class="card-title mt-2">JSON格式</h6>
+                                        <p class="card-text small text-muted">适合程序处理，体积小</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card h-100 export-option" data-format="excel">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
+                                        <h6 class="card-title mt-2">Excel格式</h6>
+                                        <p class="card-text small text-muted">便于查看编辑，包含完整信息</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>说明：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>JSON格式：包含任务基本配置信息，适合系统间数据交换</li>
+                            <li>Excel格式：包含完整的任务信息、钉钉通知配置、阈值设置等，便于查看和编辑</li>
+                            <li>导出将包含当前所有任务的配置信息</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-success" id="exportBtn" onclick="confirmExport()" disabled>
+                        <i class="bi bi-download"></i>
+                        开始导出
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入配置模态框 -->
+    <div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importModalLabel">
+                        <i class="bi bi-upload"></i>
+                        导入任务配置
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">选择导入格式</label>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card h-100 import-option" data-format="json">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-text fs-1 text-primary"></i>
+                                        <h6 class="card-title mt-2">JSON格式</h6>
+                                        <p class="card-text small text-muted">程序导出的配置文件</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card h-100 import-option" data-format="excel">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-excel fs-1 text-success"></i>
+                                        <h6 class="card-title mt-2">Excel格式</h6>
+                                        <p class="card-text small text-muted">包含完整配置信息</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="fileUploadSection" style="display: none;">
+                        <label for="importFile" class="form-label">选择配置文件</label>
+                        <input type="file" class="form-control" id="importFile" onchange="handleFileSelect(event)">
+                        <div class="form-text" id="fileTypeHint">请选择对应格式的配置文件</div>
+                    </div>
+                    <div id="fileInfo"></div>
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>说明：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>JSON格式：导入基本任务配置，适合批量创建任务</li>
+                            <li>Excel格式：导入完整任务信息，包含所有配置项</li>
+                            <li>导入将创建新的任务配置，不会覆盖现有任务</li>
+                            <li>导入的任务默认为停止状态，需要手动启动</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="importBtn" onclick="importTasks()" disabled>
+                        <i class="bi bi-upload"></i>
+                        开始导入
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

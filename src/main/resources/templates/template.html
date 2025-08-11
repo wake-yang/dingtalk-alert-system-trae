@@ -48,49 +48,7 @@
     <div class="container-fluid">
         <div class="row">
             <!-- 侧边栏 -->
-            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
-                <div class="position-sticky pt-3">
-                    <h5 class="px-3 mb-3 text-muted">钉钉告警系统</h5>
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link" href="/">
-                                <i class="bi bi-house-door"></i>
-                                首页
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/database">
-                                <i class="bi bi-server"></i>
-                                数据库配置
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" href="/template">
-                                <i class="bi bi-file-text"></i>
-                                告警模板
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/task">
-                                <i class="bi bi-clock"></i>
-                                查询任务
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/record">
-                                <i class="bi bi-list-ul"></i>
-                                执行记录
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/dingtalk">
-                                <i class="bi bi-chat-dots"></i>
-                                钉钉配置
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </nav>
+            <div th:replace="fragments/sidebar :: sidebar('template')"></div>
 
             <!-- 主内容区域 -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
@@ -145,6 +103,7 @@
                                         <th>ID</th>
                                         <th>模板名称</th>
                                         <th>模板类型</th>
+                                        <th>模板来源</th>
                                         <th>状态</th>
                                         <th>创建时间</th>
                                         <th>更新时间</th>
@@ -307,25 +266,39 @@
 
             templates.forEach(template => {
                 const row = document.createElement('tr');
+                const isCustom = template.isCustom;
+                const sourceText = isCustom ? '<span class="badge bg-warning">自定义模板</span>' : '<span class="badge bg-primary">系统模板</span>';
+                
+                // 自定义模板提供查看和删除按钮，系统模板提供编辑和删除按钮
+                const actionButtons = isCustom ? 
+                    `<div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-info" onclick="viewTemplate(${template.id})">
+                            <i class="bi bi-eye"></i> 查看
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="deleteCustomTemplate(${template.id})">
+                            <i class="bi bi-trash"></i> 删除
+                        </button>
+                    </div>` :
+                    `<div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-primary" onclick="editTemplate(${template.id})">
+                            <i class="bi bi-pencil"></i> 编辑
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="deleteTemplate(${template.id})">
+                            <i class="bi bi-trash"></i> 删除
+                        </button>
+                    </div>`;
+                
                 row.innerHTML = `
                     <td>${template.id}</td>
                     <td>${template.templateName}</td>
                     <td>${getTemplateTypeText(template.templateType)}</td>
+                    <td>${sourceText}</td>
                     <td><span class="${template.enabled ? 'status-active' : 'status-inactive'}">
                         ${template.enabled ? '启用' : '禁用'}
                     </span></td>
                     <td>${formatDateTime(template.createTime)}</td>
                     <td>${formatDateTime(template.updateTime)}</td>
-                    <td>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn btn-outline-primary" onclick="editTemplate(${template.id})">
-                                <i class="bi bi-pencil"></i> 编辑
-                            </button>
-                            <button type="button" class="btn btn-outline-danger" onclick="deleteTemplate(${template.id})">
-                                <i class="bi bi-trash"></i> 删除
-                            </button>
-                        </div>
-                    </td>
+                    <td>${actionButtons}</td>
                 `;
                 tbody.appendChild(row);
             });
@@ -393,24 +366,99 @@
         // 删除模板
         function deleteTemplate(id) {
             if (confirm('确定要删除这个模板吗？')) {
-                fetch(`/api/template/${id}`, {
-                    method: 'DELETE'
-                })
+                // 先检查模板是否被任务关联
+                fetch(`/api/template/${id}/check-usage`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            if (data.data && data.data.inUse) {
+                                // 模板被关联，无法删除
+                                alert('该模板正在被任务使用，无法删除。请先解除相关任务的关联后再删除。');
+                            } else {
+                                // 模板未被关联，可以删除
+                                performTemplateDelete(id);
+                            }
+                        } else {
+                            alert('检查模板使用状态失败：' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('检查模板使用状态失败');
+                    });
+            }
+        }
+
+        // 执行模板删除
+        function performTemplateDelete(id) {
+            fetch(`/api/template/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('删除成功');
+                    // 使用分页组件的当前页
+                    loadTemplates(window.paginationInstance.currentPage || 1);
+                } else {
+                    alert('删除失败：' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('删除失败');
+            });
+        }
+
+        // 查看自定义模板（只读模式）
+        function viewTemplate(id) {
+            fetch(`/api/template/${id}`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        alert('删除成功');
-                        // 使用分页组件的当前页
-                        loadTemplates(window.paginationInstance.currentPage || 1);
+                        const template = data.data;
+                        document.getElementById('templateId').value = template.id;
+                        document.getElementById('templateName').value = template.templateName;
+                        document.getElementById('templateType').value = template.templateType;
+                        document.getElementById('templateContent').value = template.templateContent;
+                        document.getElementById('templateStatus').value = template.enabled ? 1 : 0;
+                        document.getElementById('templateDescription').value = template.remark || '';
+                        document.getElementById('templateModalLabel').textContent = '查看告警模板';
+                        
+                        // 设置所有表单元素为只读
+                        const formElements = document.querySelectorAll('#templateForm input, #templateForm select, #templateForm textarea');
+                        formElements.forEach(element => {
+                            element.setAttribute('readonly', true);
+                            element.setAttribute('disabled', true);
+                        });
+                        
+                        // 隐藏保存按钮
+                        document.querySelector('#templateModal .btn-primary').style.display = 'none';
+                        
+                        const modal = new bootstrap.Modal(document.getElementById('templateModal'));
+                        modal.show();
+                        
+                        // 当模态框关闭时恢复表单状态
+                        document.getElementById('templateModal').addEventListener('hidden.bs.modal', function() {
+                            formElements.forEach(element => {
+                                element.removeAttribute('readonly');
+                                element.removeAttribute('disabled');
+                            });
+                            document.querySelector('#templateModal .btn-primary').style.display = 'inline-block';
+                        }, { once: true });
                     } else {
-                        alert('删除失败：' + data.message);
+                        alert('获取模板信息失败：' + data.message);
                     }
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    alert('删除失败');
+                    alert('获取模板信息失败');
                 });
-            }
+        }
+
+        // 删除自定义模板（提示无法删除）
+        function deleteCustomTemplate(id) {
+            alert('自定义模板无法删除，请在对应的任务管理中进行操作。');
         }
 
         // 保存模板

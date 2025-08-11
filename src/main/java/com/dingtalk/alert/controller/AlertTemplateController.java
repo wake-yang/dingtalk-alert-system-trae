@@ -46,9 +46,9 @@ public class AlertTemplateController {
         Map<String, Object> result = new HashMap<>();
         try {
             Page<AlertTemplate> page = new Page<>(current, size);
-            QueryWrapper<AlertTemplate> wrapper = new QueryWrapper<>();
-            wrapper.eq("deleted", false)
-                   .eq("is_custom", false); // 过滤掉自定义模板
+        QueryWrapper<AlertTemplate> wrapper = new QueryWrapper<>();
+        wrapper.eq("deleted", false);
+        // 不再过滤自定义模板，在页面上区分显示
     
             if (templateName != null && !templateName.isEmpty()) {
                 wrapper.like("template_name", templateName);
@@ -260,6 +260,26 @@ public class AlertTemplateController {
             result.put("message", success ? "更新成功" : "更新失败");
         } catch (Exception e) {
             log.error("更新告警模板失败", e);
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        }
+        return result;
+    }
+
+    /**
+     * 检查模板使用状态
+     */
+    @GetMapping("/{id}/check-usage")
+    public Map<String, Object> checkTemplateUsage(@PathVariable Long id) {
+        Map<String, Object> result = new HashMap<>();
+        try {
+            boolean inUse = alertTemplateService.isTemplateInUse(id);
+            Map<String, Object> data = new HashMap<>();
+            data.put("inUse", inUse);
+            result.put("success", true);
+            result.put("data", data);
+        } catch (Exception e) {
+            log.error("检查模板使用状态失败", e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }

@@ -1,8 +1,12 @@
 package com.dingtalk.alert.controller;
 
+import com.dingtalk.alert.entity.AiConfig;
 import com.dingtalk.alert.service.*;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +31,9 @@ import java.util.concurrent.Executors;
 @RequestMapping("/api/dashboard")
 public class DashboardController {
 
+    @Value("${app.version:1.0.0}")
+    private String appVersion;
+
     @Autowired
     private DatabaseConfigService databaseConfigService;
     
@@ -38,6 +45,9 @@ public class DashboardController {
     
     @Autowired
     private ExecuteRecordService executeRecordService;
+    
+    @Autowired
+    private AiConfigService aiConfigService;
     
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
@@ -86,6 +96,16 @@ public class DashboardController {
                 }
             }, executor);
             
+            // 获取AI模型数据
+            CompletableFuture<List<AiConfig>> aiModelsFuture = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return aiConfigService.list();
+                } catch (Exception e) {
+                    log.error("获取AI模型数据失败", e);
+                    return new ArrayList<>();
+                }
+            }, executor);
+            
             // 添加系统状态信息
             CompletableFuture<Map<String, Object>> systemInfoFuture = CompletableFuture.supplyAsync(() -> {
                 try {
@@ -97,15 +117,18 @@ public class DashboardController {
             }, executor);
             
             // 等待所有异步任务完成
-            CompletableFuture.allOf(dbCountFuture, templateCountFuture, taskCountFuture, recordDataFuture, systemInfoFuture).join();
+            CompletableFuture.allOf(dbCountFuture, templateCountFuture, taskCountFuture, recordDataFuture, aiModelsFuture, systemInfoFuture).join();
             
             // 组装结果
+            List<AiConfig> aiModels = aiModelsFuture.get();
             result.put("success", true);
             result.put("dbConfigCount", dbCountFuture.get());
             result.put("templateCount", templateCountFuture.get());
             result.put("taskCount", taskCountFuture.get());
             result.put("recordData", recordDataFuture.get());
             result.put("systemInfo", systemInfoFuture.get());
+            result.put("aiModels", aiModels);
+            result.put("aiModelCount", aiModels.size());
             
         } catch (Exception e) {
             log.error("获取首页数据失败", e);
@@ -120,6 +143,9 @@ public class DashboardController {
         Map<String, Object> systemInfo = new HashMap<>();
         
         try {
+            // 应用版本信息
+            systemInfo.put("appVersion", appVersion);
+            
             // 获取JVM运行时信息
             RuntimeMXBean runtimeBean = ManagementFactory.getRuntimeMXBean();
             MemoryMXBean memoryBean = ManagementFactory.getMemoryMXBean();

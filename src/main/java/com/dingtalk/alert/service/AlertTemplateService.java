@@ -3,7 +3,9 @@ package com.dingtalk.alert.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.dingtalk.alert.entity.AlertTemplate;
+import com.dingtalk.alert.entity.QueryTask;
 import com.dingtalk.alert.mapper.AlertTemplateMapper;
+import com.dingtalk.alert.mapper.QueryTaskMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -31,6 +33,9 @@ public class AlertTemplateService extends ServiceImpl<AlertTemplateMapper, Alert
 
     @Autowired
     private DingTalkService dingTalkService;
+    
+    @Autowired
+    private QueryTaskMapper queryTaskMapper;
 
     /**
      * 保存告警模板
@@ -123,7 +128,23 @@ public class AlertTemplateService extends ServiceImpl<AlertTemplateMapper, Alert
 
 
     /**
-     * 删除告警模板（逻辑删除）
+     * 检查模板是否被任务使用
+     * 
+     * @param templateId 模板ID
+     * @return 是否被使用
+     */
+    public boolean isTemplateInUse(Long templateId) {
+        // 检查是否有任务使用该模板
+        QueryWrapper<QueryTask> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("alert_template_id", templateId);
+        queryWrapper.eq("deleted", 0); // 只查询未删除的任务
+        
+        Long count = queryTaskMapper.selectCount(queryWrapper);
+        return count != null && count > 0;
+    }
+
+    /**
+     * 删除告警模板
      * 
      * @param id 模板ID
      * @return 删除结果

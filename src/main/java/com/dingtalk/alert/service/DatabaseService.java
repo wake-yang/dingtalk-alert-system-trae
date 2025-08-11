@@ -12,6 +12,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.util.*;
+import com.dingtalk.alert.dto.SqlPerformanceAnalysisDTO;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -23,6 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Service
 public class DatabaseService {
+
+    @Autowired
+    private DatabaseConfigService databaseConfigService;
+    
+    @Autowired
+    private AiAnalysisService aiAnalysisService;
 
     /**
      * 数据源缓存
@@ -202,6 +209,130 @@ public class DatabaseService {
         }
         
         return result;
+    }
+
+    /**
+     * 分析SQL性能
+     * 
+     * @param sql SQL语句
+     * @param databaseConfigId 数据库配置ID
+     * @return 性能分析结果
+     */
+    public SqlPerformanceAnalysisDTO analyzeSqlPerformance(String sql, Long databaseConfigId) {
+        // 获取数据库配置
+        DatabaseConfig config = databaseConfigService.getById(databaseConfigId);
+        if (config == null) {
+            throw new RuntimeException("数据库配置不存在");
+        }
+        
+        try {
+            DruidDataSource dataSource = getDataSource(config);
+            
+            // 执行EXPLAIN分析
+            Map<String, Object> explainResultMap = executeExplain(dataSource, sql);
+            List<Map<String, Object>> explainResult = (List<Map<String, Object>>) explainResultMap.get("explainData");
+            if (explainResult == null) {
+                explainResult = new ArrayList<>();
+            }
+            
+            // 执行SQL并测量执行时间
+            long startTime = System.currentTimeMillis();
+            String testSql = sql;
+            if (!sql.toLowerCase().contains("limit")) {
+                testSql = sql + " LIMIT 100"; // 限制返回行数进行性能测试
+            }
+            
+            List<Map<String, Object>> data = executeQuery(config, testSql);
+            long executionTime = System.currentTimeMillis() - startTime;
+            
+            // 使用AI分析服务进行性能分析
+            Map<String, Object> analysisResult = aiAnalysisService.analyzeSqlPerformance(
+                sql, explainResult, executionTime, data.size());
+            
+            List<String> warnings = (List<String>) analysisResult.get("warnings");
+            List<String> suggestions = (List<String>) analysisResult.get("suggestions");
+            String modelName = (String) analysisResult.get("modelName");
+            
+            return new SqlPerformanceAnalysisDTO(
+                executionTime,
+                data.size(),
+                getPerformanceLevel(warnings.size()),
+                warnings,
+                suggestions,
+                explainResult,
+                modelName
+            );
+            
+        } catch (Exception e) {
+            log.error("SQL性能分析失败: {}", sql, e);
+            throw new RuntimeException("SQL性能分析失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 执行EXPLAIN分析
+     */
+    private Map<String, Object> executeExplain(DruidDataSource dataSource, String sql) {
+        Map<String, Object> result = new HashMap<>();
+        List<Map<String, Object>> explainData = new ArrayList<>();
+        
+        try (Connection connection = dataSource.getConnection()) {
+            // 检测数据库类型
+            String databaseType = connection.getMetaData().getDatabaseProductName().toLowerCase();
+            
+            String explainSql;
+            if (databaseType.contains("mysql")) {
+                explainSql = "EXPLAIN FORMAT=JSON " + sql;
+            } else if (databaseType.contains("postgresql")) {
+                explainSql = "EXPLAIN (FORMAT JSON, ANALYZE false) " + sql;
+            } else {
+                // 默认使用标准EXPLAIN
+                explainSql = "EXPLAIN " + sql;
+            }
+            
+            try (PreparedStatement statement = connection.prepareStatement(explainSql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                
+                ResultSetMetaData metaData = resultSet.getMetaData();
+                int columnCount = metaData.getColumnCount();
+                
+                while (resultSet.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        String columnName = metaData.getColumnLabel(i);
+                        Object value = resultSet.getObject(i);
+                        row.put(columnName, value);
+                    }
+                    explainData.add(row);
+                }
+            }
+            
+            result.put("databaseType", databaseType);
+            result.put("explainData", explainData);
+            
+        } catch (Exception e) {
+            log.warn("EXPLAIN执行失败，可能不支持该语法: {}", e.getMessage());
+            result.put("error", e.getMessage());
+        }
+        
+        return result;
+    }
+
+    // 已移除硬编码的分析方法，现在使用AI分析服务
+
+    /**
+     * 获取性能等级
+     */
+    private String getPerformanceLevel(int warningCount) {
+        if (warningCount == 0) {
+            return "优秀";
+        } else if (warningCount <= 2) {
+            return "良好";
+        } else if (warningCount <= 4) {
+            return "一般";
+        } else {
+            return "需要优化";
+        }
     }
 
 

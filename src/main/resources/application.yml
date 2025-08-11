@@ -85,6 +85,9 @@ management:
 
 # 自定义配置
 app:
+  # 应用版本信息
+  version: "1.5.6"
+  
   # 钉钉配置
   dingtalk:
     webhook-url: ""

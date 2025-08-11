@@ -38,55 +38,41 @@
         .stat-icon {
             font-size: 2rem;
         }
+        .icon-circle {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+        .border-left-success {
+            border-left: 0.25rem solid #28a745 !important;
+        }
+        .border-left-warning {
+            border-left: 0.25rem solid #ffc107 !important;
+        }
+        .border-right {
+            border-right: 1px solid #e3e6f0;
+        }
+        .text-xs {
+            font-size: 0.7rem;
+        }
+        .ai-model-card {
+            transition: all 0.3s ease;
+        }
+        .ai-model-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
     </style>
 </head>
 <body>
     <div class="container-fluid">
         <div class="row">
             <!-- 侧边栏 -->
-            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
-                <div class="position-sticky pt-3">
-                    <h5 class="px-3 mb-3 text-muted">钉钉告警系统</h5>
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link active" href="/">
-                                <i class="bi bi-house-door"></i>
-                                首页
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/database">
-                                <i class="bi bi-server"></i>
-                                数据库配置
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/template">
-                                <i class="bi bi-file-text"></i>
-                                告警模板
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/task">
-                                <i class="bi bi-clock"></i>
-                                查询任务
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/record">
-                                <i class="bi bi-list-ul"></i>
-                                执行记录
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/dingtalk">
-                                <i class="bi bi-chat-dots"></i>
-                                钉钉配置
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </nav>
+            <div th:replace="fragments/sidebar :: sidebar('index')"></div>
 
             <!-- 主内容区域 -->
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
@@ -212,6 +198,44 @@
                         </div>
                     </div>
 
+                    <!-- AI模型列表 -->
+                    <div class="row">
+                        <div class="col-lg-12">
+                            <div class="card shadow mb-4">
+                                <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                                    <h6 class="m-0 font-weight-bold text-primary">
+                                        <i class="fas fa-robot text-primary me-2"></i>AI模型配置
+                                        <span class="badge bg-primary ms-2" id="aiModelCount">0</span>
+                                    </h6>
+                                    <div class="dropdown no-arrow">
+                                        <a class="dropdown-toggle" href="#" role="button" id="dropdownMenuLink"
+                                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                            <i class="fas fa-ellipsis-v fa-sm fa-fw text-gray-400"></i>
+                                        </a>
+                                        <div class="dropdown-menu dropdown-menu-right shadow animated--fade-in"
+                                            aria-labelledby="dropdownMenuLink">
+                                            <div class="dropdown-header">操作:</div>
+                                            <a class="dropdown-item" href="/ai-config">管理配置</a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row" id="aiModelsList">
+                                        <!-- AI模型列表将在这里动态加载 -->
+                                    </div>
+                                    <div id="noAiModels" class="text-center text-muted py-4" style="display: none;">
+                                        <i class="fas fa-robot fa-3x mb-3 text-gray-300"></i>
+                                        <h5 class="text-gray-500">暂无AI模型配置</h5>
+                                        <p class="text-gray-400 mb-3">请先配置AI模型以启用智能分析功能</p>
+                                        <a href="/ai-config" class="btn btn-primary btn-sm">
+                                            <i class="fas fa-plus me-1"></i>添加AI模型
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 系统状态 -->
                     <div class="row">
                         <div class="col-lg-12">
@@ -225,7 +249,7 @@
                                             <h6>应用信息</h6>
                                             <ul class="list-unstyled">
                                                 <li><strong>应用名称:</strong> 钉钉告警系统</li>
-                                                <li><strong>版本:</strong> 1.0.0</li>
+                                                <li><strong>版本:</strong> <span id="appVersion">1.0.0</span></li>
                                                 <li><strong>启动时间:</strong> <span id="startTime">-</span></li>
                                                 <li><strong>运行时间:</strong> <span id="uptime">-</span></li>
                                             </ul>
@@ -244,6 +268,7 @@
                             </div>
                         </div>
                     </div>
+
                 </div>
             </main>
         </div>
@@ -368,6 +393,11 @@
                 // 更新统计数据
                 const dbConfigElement = document.getElementById('dbConfigCount');
                 const templateElement = document.getElementById('templateCount');
+                
+                // 处理AI模型数据
+                if (data.aiModels) {
+                    displayAiModels(data.aiModels);
+                }
                 const taskElement = document.getElementById('taskCount');
                 
                 if (dbConfigElement) dbConfigElement.textContent = data.dbConfigCount || 0;
@@ -406,6 +436,7 @@
 
         // 更新系统状态信息
         function updateSystemStatus(systemInfo) {
+            const appVersionElement = document.getElementById('appVersion');
             const startTimeElement = document.getElementById('startTime');
             const uptimeElement = document.getElementById('uptime');
             const jvmMemoryElement = document.getElementById('jvmMemory');
@@ -413,6 +444,7 @@
             const activeThreadsElement = document.getElementById('activeThreads');
             const dbConnectionsElement = document.getElementById('dbConnections');
             
+            if (appVersionElement) appVersionElement.textContent = systemInfo.appVersion || '1.0.0';
             if (startTimeElement) startTimeElement.textContent = formatDateTime(systemInfo.startTime) || '-';
             if (uptimeElement) uptimeElement.textContent = formatUptime(systemInfo.uptime) || '-';
             if (jvmMemoryElement) jvmMemoryElement.textContent = systemInfo.jvmMemory || '-';
@@ -553,6 +585,104 @@
             container.style.width = '300px';
             document.body.appendChild(container);
             return container;
+        }
+        
+        // 加载AI模型列表
+        function loadAiModels() {
+            fetch('/api/ai-models')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayAiModels(data.data);
+                    } else {
+                        console.error('加载AI模型列表失败:', data.message);
+                        document.getElementById('noAiModels').style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('请求失败:', error);
+                    document.getElementById('noAiModels').style.display = 'block';
+                });
+        }
+        
+        // 显示AI模型列表
+        function displayAiModels(aiModels) {
+            const aiModelList = document.getElementById('aiModelsList');
+            const aiModelCount = document.getElementById('aiModelCount');
+            const noAiModels = document.getElementById('noAiModels');
+            
+            if (aiModels && aiModels.length > 0) {
+                aiModelCount.textContent = aiModels.length;
+                aiModelList.innerHTML = '';
+                noAiModels.style.display = 'none';
+                
+                aiModels.forEach(model => {
+                    const modelCard = document.createElement('div');
+                    modelCard.className = 'col-md-6 col-xl-4 mb-4';
+                    
+                    const statusBadge = model.enabled ? 
+                        '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>启用</span>' : 
+                        '<span class="badge bg-warning text-dark"><i class="fas fa-pause-circle me-1"></i>禁用</span>';
+                    
+                    const statusIcon = model.enabled ? 'fas fa-robot text-success' : 'fas fa-robot text-muted';
+                    
+                    modelCard.innerHTML = `
+                         <div class="card h-100 border-left-${model.enabled ? 'success' : 'warning'} shadow-sm ai-model-card">
+                            <div class="card-body">
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="icon-circle bg-${model.enabled ? 'success' : 'warning'} text-white me-3">
+                                        <i class="${statusIcon}"></i>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <h6 class="card-title mb-1 font-weight-bold">${model.configName || '未命名配置'}</h6>
+                                        ${statusBadge}
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-brain text-primary me-2"></i>
+                                        <span class="text-dark font-weight-bold">${model.modelName || '未知模型'}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center mb-2">
+                                        <i class="fas fa-link text-info me-2"></i>
+                                        <span class="text-muted small" title="${model.apiUrl || '未配置'}">
+                                            ${model.apiUrl ? (model.apiUrl.length > 35 ? model.apiUrl.substring(0, 35) + '...' : model.apiUrl) : '未配置API地址'}
+                                        </span>
+                                    </div>
+                                </div>
+                                
+                                <div class="row text-center">
+                                    <div class="col-6">
+                                        <div class="border-right">
+                                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">超时时间</div>
+                                            <div class="h6 mb-0">${model.timeout || 30}s</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">重试次数</div>
+                                        <div class="h6 mb-0">${model.maxRetries || 3}次</div>
+                                    </div>
+                                </div>
+                                
+                                ${model.remark ? `
+                                    <div class="mt-3 pt-3 border-top">
+                                        <small class="text-muted">
+                                            <i class="fas fa-comment-alt me-1"></i>${model.remark}
+                                        </small>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                    
+                    aiModelList.appendChild(modelCard);
+                });
+            } else {
+                aiModelCount.textContent = '0';
+                aiModelList.innerHTML = '';
+                noAiModels.style.display = 'block';
+            }
         }
     </script>
 </body>

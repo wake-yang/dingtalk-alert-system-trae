@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 
 /**
  * 数据库配置服务
@@ -22,8 +25,7 @@ import java.util.List;
 @Service
 public class DatabaseConfigService extends ServiceImpl<DatabaseConfigMapper, DatabaseConfig> {
 
-    @Autowired
-    private DatabaseService databaseService;
+    // Removed DatabaseService dependency to avoid circular reference
 
     /**
      * 保存数据库配置
@@ -87,7 +89,21 @@ public class DatabaseConfigService extends ServiceImpl<DatabaseConfigMapper, Dat
      */
     public boolean testConnection(DatabaseConfig config) {
         try {
-            return databaseService.testConnection(config);
+            // 加载数据库驱动
+            if (config.getDriverClassName() != null) {
+                Class.forName(config.getDriverClassName());
+            }
+            
+            try (Connection connection = DriverManager.getConnection(
+                    config.getJdbcUrl(), config.getUsername(), config.getPassword())) {
+                return connection != null && !connection.isClosed();
+            }
+        } catch (ClassNotFoundException e) {
+            log.error("数据库驱动类未找到: {}", e.getMessage());
+            return false;
+        } catch (SQLException e) {
+            log.error("测试数据库连接失败: {}", e.getMessage());
+            return false;
         } catch (Exception e) {
             log.error("测试数据库连接失败", e);
             return false;
