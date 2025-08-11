@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dingtalk.alert.mapper.AiConfigMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="AiConfigResultMap" type="com.dingtalk.alert.entity.AiConfig">
+        <id column="id" property="id"/>
+        <result column="config_name" property="configName"/>
+        <result column="model_name" property="modelName"/>
+        <result column="api_key" property="apiKey"/>
+        <result column="api_url" property="apiUrl"/>
+        <result column="timeout" property="timeout"/>
+        <result column="max_retries" property="maxRetries"/>
+        <result column="temperature" property="temperature"/>
+        <result column="max_tokens" property="maxTokens"/>
+        <result column="system_prompt" property="systemPrompt"/>
+        <result column="enabled" property="enabled"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 查询所有配置 -->
+    <select id="selectAll" resultMap="AiConfigResultMap">
+        SELECT id, config_name, model_name, api_key, api_url, timeout, max_retries, 
+               temperature, max_tokens, system_prompt, enabled, remark, create_time, update_time
+        FROM ai_config
+        ORDER BY create_time DESC
+    </select>
+
+
+
+    <!-- 查询启用的配置 -->
+    <select id="selectEnabledConfigs" resultMap="AiConfigResultMap">
+        SELECT id, config_name, model_name, api_key, api_url, timeout, max_retries, 
+               temperature, max_tokens, system_prompt, enabled, remark, create_time, update_time
+        FROM ai_config
+        WHERE enabled = true
+        ORDER BY create_time ASC
+        LIMIT 1
+    </select>
+
+    <!-- 根据配置名称查询 -->
+    <select id="selectByConfigName" parameterType="string" resultMap="AiConfigResultMap">
+        SELECT id, config_name, model_name, api_key, api_url, timeout, max_retries, 
+               temperature, max_tokens, system_prompt, enabled, remark, create_time, update_time
+        FROM ai_config
+        WHERE config_name = #{configName}
+    </select>
+
+
+
+    <!-- 更新启用状态 -->
+    <update id="updateEnabledById">
+        UPDATE ai_config
+        SET enabled = #{enabled}, update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+
+
+    <!-- 统计配置数量 -->
+    <select id="countConfigs" resultType="int">
+        SELECT COUNT(*) FROM ai_config
+    </select>
+
+    <!-- 统计启用的配置数量 -->
+    <select id="countEnabledConfigs" resultType="int">
+        SELECT COUNT(*) FROM ai_config WHERE enabled = true
+    </select>
+
+</mapper>

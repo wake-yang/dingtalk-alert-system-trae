@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI配置管理 - 钉钉告警系统</title>
+    <link href="/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background-color: #f8f9fa;
+        }
+        .nav-link {
+            color: #495057;
+        }
+        .nav-link:hover {
+            color: #007bff;
+        }
+        .nav-link.active {
+            background-color: #007bff;
+            color: white;
+        }
+        .content {
+            padding: 20px;
+        }
+        .card {
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border: 1px solid rgba(0, 0, 0, 0.125);
+        }
+
+        .status-enabled {
+            color: #28a745;
+        }
+        .status-disabled {
+            color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div th:replace="fragments/sidebar :: sidebar('ai-config')"></div>
+
+            <!-- 主内容区域 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2"><i class="bi bi-robot"></i> AI配置管理</h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <button type="button" class="btn btn-primary" onclick="showAddModal()">
+                            <i class="bi bi-plus"></i> 新增配置
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 配置列表 -->
+                <div class="row" id="configList">
+                    <!-- 配置卡片将通过JavaScript动态生成 -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 新增/编辑配置模态框 -->
+    <div class="modal fade" id="configModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">新增AI配置</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="configForm">
+                        <input type="hidden" id="configId" name="id">
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="configName" class="form-label">配置名称 <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="configName" name="configName" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="modelName" class="form-label">模型名称 <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="modelName" name="modelName" 
+                                           placeholder="如: gpt-3.5-turbo, gpt-4" required>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="apiUrl" class="form-label">API地址 <span class="text-danger">*</span></label>
+                            <input type="url" class="form-control" id="apiUrl" name="apiUrl" 
+                                   placeholder="如: https://api.openai.com/v1/chat/completions" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="apiKey" class="form-label">API密钥 <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="apiKey" name="apiKey" required>
+                            <div class="form-text">请确保API密钥的安全性</div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="timeout" class="form-label">超时时间(秒)</label>
+                                    <input type="number" class="form-control" id="timeout" name="timeout" value="30" min="1" max="300">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="maxRetries" class="form-label">最大重试次数</label>
+                                    <input type="number" class="form-control" id="maxRetries" name="maxRetries" value="3" min="0" max="10">
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="enabled" class="form-label">状态</label>
+                                    <select class="form-select" id="enabled" name="enabled">
+                                        <option value="true">启用</option>
+                                        <option value="false">禁用</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="temperature" class="form-label">温度参数</label>
+                                    <input type="number" class="form-control" id="temperature" name="temperature" 
+                                           value="0.7" min="0" max="1" step="0.1">
+                                    <div class="form-text">控制输出的随机性，0-1之间</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="maxTokens" class="form-label">最大Token数</label>
+                                    <input type="number" class="form-control" id="maxTokens" name="maxTokens" 
+                                           value="2000" min="100" max="8000">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="systemPrompt" class="form-label">系统提示词</label>
+                            <textarea class="form-control" id="systemPrompt" name="systemPrompt" rows="4" 
+                                      placeholder="自定义系统提示词，留空使用默认提示词"></textarea>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="remark" class="form-label">备注</label>
+                            <textarea class="form-control" id="remark" name="remark" rows="2"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="saveConfig()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 页面加载完成后获取配置列表
+        document.addEventListener('DOMContentLoaded', function() {
+            loadConfigs();
+        });
+
+        // 加载配置列表
+        function loadConfigs() {
+            fetch('/ai-config/list')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displayConfigs(data.data);
+                    } else {
+                        alert('加载配置失败: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('加载配置失败');
+                });
+        }
+
+        // 显示配置列表
+        function displayConfigs(configs) {
+            const container = document.getElementById('configList');
+            container.innerHTML = '';
+
+            if (configs.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12">
+                        <div class="text-center py-5">
+                            <i class="bi bi-robot" style="font-size: 3rem; color: #6c757d; margin-bottom: 1rem;"></i>
+                            <h5 class="text-muted">暂无AI配置</h5>
+                            <p class="text-muted">点击右上角"新增配置"按钮添加第一个AI配置</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            configs.forEach(config => {
+                const statusClass = config.enabled ? 'status-enabled' : 'status-disabled';
+                const statusText = config.enabled ? '启用' : '禁用';
+                const statusIcon = config.enabled ? 'bi-check-circle' : 'bi-x-circle';
+                
+                const card = `
+                    <div class="col-md-6 col-lg-4 mb-4">
+                        <div class="card h-100">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0">${config.configName}</h6>
+                                <span class="${statusClass}">
+                                    <i class="bi ${statusIcon}"></i> ${statusText}
+                                </span>
+                            </div>
+                            <div class="card-body">
+                                <p class="card-text">
+                                    <strong>模型:</strong> ${config.modelName}<br>
+                                    <strong>API地址:</strong> ${config.apiUrl}<br>
+                                    <strong>温度:</strong> ${config.temperature || 0.7}<br>
+                                    <strong>最大Token:</strong> ${config.maxTokens || 2000}
+                                </p>
+                                ${config.remark ? `<p class="text-muted small">${config.remark}</p>` : ''}
+                            </div>
+                            <div class="card-footer">
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" 
+                                            onclick="editConfig(${config.id})">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info btn-sm" 
+                                            onclick="testConnection(${config.id})">
+                                        <i class="bi bi-plug"></i> 测试
+                                    </button>
+                                    ${config.enabled ? 
+                                        `<button type="button" class="btn btn-outline-warning btn-sm" 
+                                                onclick="toggleStatus(${config.id}, false)">
+                                            <i class="bi bi-pause"></i> 禁用
+                                        </button>` :
+                                        `<button type="button" class="btn btn-outline-success btn-sm" 
+                                                onclick="toggleStatus(${config.id}, true)">
+                                            <i class="bi bi-play"></i> 启用
+                                        </button>`
+                                    }
+                                    <button type="button" class="btn btn-outline-danger btn-sm" 
+                                            onclick="deleteConfig(${config.id})">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += card;
+            });
+        }
+
+        // 显示新增模态框
+        function showAddModal() {
+            document.getElementById('modalTitle').textContent = '新增AI配置';
+            document.getElementById('configForm').reset();
+            document.getElementById('configId').value = '';
+            new bootstrap.Modal(document.getElementById('configModal')).show();
+        }
+
+        // 编辑配置
+        function editConfig(id) {
+            fetch(`/ai-config/${id}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const config = data.data;
+                        document.getElementById('modalTitle').textContent = '编辑AI配置';
+                        document.getElementById('configId').value = config.id;
+                        document.getElementById('configName').value = config.configName;
+                        document.getElementById('modelName').value = config.modelName;
+                        document.getElementById('apiUrl').value = config.apiUrl;
+                        document.getElementById('apiKey').value = config.apiKey;
+                        document.getElementById('timeout').value = config.timeout || 30;
+                        document.getElementById('maxRetries').value = config.maxRetries || 3;
+                        document.getElementById('enabled').value = config.enabled;
+                        document.getElementById('temperature').value = config.temperature || 0.7;
+                        document.getElementById('maxTokens').value = config.maxTokens || 2000;
+                        document.getElementById('systemPrompt').value = config.systemPrompt || '';
+                        document.getElementById('remark').value = config.remark || '';
+                        
+                        new bootstrap.Modal(document.getElementById('configModal')).show();
+                    } else {
+                        alert('获取配置失败: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('获取配置失败');
+                });
+        }
+
+        // 保存配置
+        function saveConfig() {
+            const form = document.getElementById('configForm');
+            const formData = new FormData(form);
+            const config = {};
+            
+            for (let [key, value] of formData.entries()) {
+                if (key === 'enabled') {
+                    config[key] = value === 'true';
+                } else if (key === 'timeout' || key === 'maxRetries' || key === 'maxTokens') {
+                    config[key] = parseInt(value);
+                } else if (key === 'temperature') {
+                    config[key] = parseFloat(value);
+                } else if (key === 'id' && value) {
+                    config[key] = parseInt(value);
+                } else {
+                    config[key] = value;
+                }
+            }
+
+            fetch('/ai-config/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('保存成功');
+                    bootstrap.Modal.getInstance(document.getElementById('configModal')).hide();
+                    loadConfigs();
+                } else {
+                    alert('保存失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('保存失败');
+            });
+        }
+
+        // 切换状态
+        function toggleStatus(id, enable) {
+            const action = enable ? 'enable' : 'disable';
+            fetch(`/ai-config/${action}/${id}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    loadConfigs();
+                } else {
+                    alert('操作失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('操作失败');
+            });
+        }
+
+        // 测试连接
+        function testConnection(id) {
+            fetch(`/ai-config/test/${id}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('测试失败');
+            });
+        }
+
+        // 删除配置
+        function deleteConfig(id) {
+            if (confirm('确定要删除这个AI配置吗？')) {
+                fetch(`/ai-config/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('删除成功');
+                        loadConfigs();
+                    } else {
+                        alert('删除失败: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('删除失败');
+                });
+            }
+        }
+    </script>
+</body>
+</html>

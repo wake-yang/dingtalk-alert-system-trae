@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <!-- 侧边栏片段 -->
+    <nav th:fragment="sidebar(activePage)" class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+        <div class="position-sticky pt-3">
+            <h5 class="px-3 mb-3 text-muted">钉钉告警系统</h5>
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'index'} ? 'active' : ''" href="/">
+                        <i class="bi bi-house-door"></i>
+                        首页
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'database'} ? 'active' : ''" href="/database">
+                        <i class="bi bi-server"></i>
+                        数据库配置
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'template'} ? 'active' : ''" href="/template">
+                        <i class="bi bi-file-text"></i>
+                        告警模板
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'task'} ? 'active' : ''" href="/task">
+                        <i class="bi bi-clock"></i>
+                        查询任务
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'record'} ? 'active' : ''" href="/record">
+                        <i class="bi bi-list-ul"></i>
+                        执行记录
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'dingtalk'} ? 'active' : ''" href="/dingtalk">
+                        <i class="bi bi-chat-dots"></i>
+                        钉钉配置
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activePage == 'ai-config'} ? 'active' : ''" href="/ai-config">
+                        <i class="bi bi-robot"></i>
+                        AI配置
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+</body>
+</html>
